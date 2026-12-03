@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=https://cloud.nx.app/nx-cloud/static/schemas/workflow.schema.json
+# Built from what your GitHub Actions CI runs (.github/workflows/build.yml, .github/workflows/bundle-size.yml, .github/workflows/ci.yml, .github/workflows/coverage.yml, .github/workflows/format.yml, .github/workflows/integration.yml, .github/workflows/lint.yml, .github/workflows/matrix-test.yml, .github/workflows/pkg-001-test.yml, .github/workflows/pkg-002-build.yml, .github/workflows/pkg-003-typecheck.yml, .github/workflows/pkg-004-e2e.yml, .github/workflows/pkg-005-lint.yml, .github/workflows/pkg-006-test.yml, .github/workflows/pkg-007-build.yml, .github/workflows/pkg-008-typecheck.yml, .github/workflows/pkg-009-e2e.yml, .github/workflows/pkg-010-lint.yml, .github/workflows/pkg-011-test.yml, .github/workflows/pkg-012-build.yml, .github/workflows/pkg-013-typecheck.yml, .github/workflows/pkg-014-e2e.yml, .github/workflows/pkg-015-lint.yml).
+# Review the steps before merging.
+triggers:
+  pull-requests:
+    event: PR
+    branches: ['main']
+  pushes:
+    event: PUSH
+    branches: ['main']
+
+workflows:
+  main:
+    # Add more setup here (like Rust or Java) so workers get it too.
+    # Copied from the linux-large-js launch template.
+    # https://nx.dev/docs/kb/launch-templates
+    resource-class: 'docker_linux_amd64/large'
+    image: 'ubuntu24.04-node24.22-v2'
+    init-steps:
+      - name: Checkout
+        uses: 'nrwl/nx-cloud-workflows/v6.1/workflow-steps/checkout/main.yaml'
+      - name: Restore Node Modules Cache
+        uses: 'nrwl/nx-cloud-workflows/v6.1/workflow-steps/cache/main.yaml'
+        inputs:
+          key: 'package-lock.json|yarn.lock|pnpm-lock.yaml|patches/**|.yarn/patches/**'
+          paths: 'node_modules'
+          base-branch: 'main'
+      - name: Restore Browser Binary Cache
+        uses: 'nrwl/nx-cloud-workflows/v6.1/workflow-steps/cache/main.yaml'
+        inputs:
+          key: 'package-lock.json|yarn.lock|pnpm-lock.yaml|"browsers"'
+          paths: |
+            '../.cache/Cypress'
+          base-branch: 'main'
+      - name: Install Node
+        uses: 'nrwl/nx-cloud-workflows/v6.1/workflow-steps/install-node/main.yaml'
+      - name: Install Node Modules
+        uses: 'nrwl/nx-cloud-workflows/v6.1/workflow-steps/install-node-modules/main.yaml'
+      - name: Install Browsers (if needed)
+        uses: 'nrwl/nx-cloud-workflows/v6.1/workflow-steps/install-browsers/main.yaml'
+    # Your GitHub Actions CI distributed tasks to these machines: these workers do the same.
+    # https://nx.dev/docs/reference/nx-cloud/ci-config#jobsjobworkers
+    workers: '3 linux-medium-js'
+    # Not carried over from GitHub Actions: service containers (postgres, redis); actions (github/codeql-action/init, github/codeql-action/analyze).
+    env:
+      NODE_VERSION: '24'
+      NODE_OPTIONS: '--max-old-space-size=4096'
+      NX_VERBOSE_LOGGING: 'false'
+      DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/app_test'
+      REDIS_URL: 'redis://localhost:6379'
+    steps:
+      # From .github/workflows/build.yml (job build)
+      - name: 'Run affected build'
+        script: |
+          npx nx affected -t build
+      # From .github/workflows/bundle-size.yml (job bundle)
+      - name: 'Run build for tag:publishable'
+        script: |
+          npx nx run-many -t build -p tag:publishable
+      # From .github/workflows/ci.yml (job main)
+      - name: 'Check formatting'
+        script: |
+          npx nx format:check
+      # From .github/workflows/ci.yml (job main)
+      - name: 'Run lint, test, build, typecheck, e2e'
+        script: |
+          npx nx run-many -t lint test build typecheck e2e
+      # From .github/workflows/coverage.yml (job coverage)
+      - name: 'Run affected test'
+        script: |
+          npx nx affected -t test
+      # From .github/workflows/format.yml (job format)
+      - name: 'Check formatting'
+        script: |
+          npx nx format:check
+      # From .github/workflows/integration.yml (job integration); .github/workflows/lint.yml (job lint)
+      - name: 'Run affected integration, lint'
+        script: |
+          npx nx affected -t integration lint
+      # From .github/workflows/matrix-test.yml (job test)
+      - name: 'Run test'
+        script: |
+          npx nx run-many -t test --exclude='*-e2e'
+      # From .github/workflows/pkg-001-test.yml (job test); .github/workflows/pkg-002-build.yml (job build); .github/workflows/pkg-003-typecheck.yml (job typecheck); .github/workflows/pkg-004-e2e.yml (job e2e); .github/workflows/pkg-005-lint.yml (job lint); .github/workflows/pkg-006-test.yml (job test); .github/workflows/pkg-007-build.yml (job build); .github/workflows/pkg-008-typecheck.yml (job typecheck); .github/workflows/pkg-009-e2e.yml (job e2e); .github/workflows/pkg-010-lint.yml (job lint); .github/workflows/pkg-011-test.yml (job test); .github/workflows/pkg-012-build.yml (job build); .github/workflows/pkg-013-typecheck.yml (job typecheck); .github/workflows/pkg-014-e2e.yml (job e2e); .github/workflows/pkg-015-lint.yml (job lint)
+      - name: 'Run affected test, build, typecheck, e2e, lint'
+        script: |
+          npx nx affected -t test build typecheck e2e lint

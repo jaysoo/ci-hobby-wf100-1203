@@ -1,11 +1,14 @@
 name: Package 070 lint
-on:
-  push:
-    branches: [main]
-  pull_request:
-    paths:
-      - 'packages/**'
-      - 'package-lock.json'
+# Nx Cloud CI now runs CI for this repository, so this workflow no longer runs on its own.
+# To run it again on every change, restore the triggers below and remove `on: workflow_dispatch`.
+# on:
+#   push:
+#     branches: [main]
+#   pull_request:
+#     paths:
+#       - 'packages/**'
+#       - 'package-lock.json'
+on: workflow_dispatch
 jobs:
   lint:
     runs-on: ubuntu-latest
